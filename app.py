@@ -1,9 +1,9 @@
 # app.py - Comparatore Auto/Moto con IA locale (Paste & Compare)
 import streamlit as st
 import json
-from ai_extractor import extract_with_ollama
+from ai_extractor import extract_with_ollama, confronta_annunci
 
-st.set_page_config(page_title="Comparatore Auto/Moto Gratuito", page_icon="🚗")
+st.set_page_config(page_title="Comparatore Auto/Moto Gratuito", page_icon="🚗", layout="wide")
 
 st.title("🚗 Comparatore Auto/Moto con IA")
 st.caption("Incolla il testo di annunci da qualsiasi marketplace e l'IA li confronta")
@@ -44,15 +44,17 @@ if st.button("🔍 Analizza e Confronta", type="primary"):
         with st.spinner("🤖 IA analizza gli annunci..."):
             risultati = []
             for i, testo in enumerate(annunci):
-                dati = extract_with_ollama(testo)
+                dati = extract_with_ollama(testo, "Paste & Compare")
                 risultati.append(dati)
 
         st.success("✅ Analisi completata!")
 
+        # Confronto
+        confronto = confronta_annunci(risultati)
+
         # Mostra risultati in tabella
         st.subheader("📊 Risultati Confronto")
 
-        # Crea colonna per ogni annuncio
         cols = st.columns(len(risultati))
         for i, dati in enumerate(risultati):
             with cols[i]:
@@ -71,31 +73,39 @@ if st.button("🔍 Analizza e Confronta", type="primary"):
                     else:
                         st.warning(f"Stato: {stato}")
 
+                # Dettagli aggiuntivi
+                if dati.get("tipo_carburante"):
+                    st.caption(f"⛽ {dati['tipo_carburante']}")
+                if dati.get("cambio"):
+                    st.caption(f"⚙️ {dati['cambio']}")
+                if dati.get("problemi_potenziali"):
+                    with st.expander("⚠️ Problemi potenziali"):
+                        for p in dati["problemi_potenziali"]:
+                            st.write(f"- {p}")
+                if dati.get("costo_riparazioni_stimato"):
+                    st.metric("Costo riparazioni stimato", f"{dati['costo_riparazioni_stimato']} €")
+                if dati.get("consiglio_acquisto"):
+                    consiglio = str(dati["consiglio_acquisto"]).lower()
+                    if "consigliato" in consiglio:
+                        st.success(f"✅ {dati['consiglio_acquisto']}")
+                    elif "sconsigliato" in consiglio:
+                        st.error(f"❌ {dati['consiglio_acquisto']}")
+                    else:
+                        st.warning(f"⚠️ {dati['consiglio_acquisto']}")
+                if dati.get("motivazione"):
+                    st.caption(dati["motivazione"])
+
         # Confronto prezzi
         st.subheader("💰 Confronto Prezzi")
         prezzi = [d.get("prezzo") for d in risultati if d.get("prezzo")]
         if prezzi:
             st.bar_chart(prezzi)
 
-        # Miglior affare (logica semplice)
-        st.subheader("🏆 Miglior Affare")
-        if len(risultati) > 1 and all(d.get("prezzo") for d in risultati):
-            # Calcola score: prezzo basso + km bassi + stato buono
-            scores = []
-            for d in risultati:
-                score = 0
-                if d.get("prezzo"):
-                    score += (5000 - min(d["prezzo"], 5000)) / 50  # Max 100 punti
-                if d.get("chilometri"):
-                    score += (200000 - min(d["chilometri"], 200000)) / 2000  # Max 100 punti
-                if d.get("stato"):
-                    if "ottimo" in str(d["stato"]).lower():
-                        score += 50
-                    elif "buono" in str(d["stato"]).lower():
-                        score += 30
-                scores.append(score)
-            best_idx = scores.index(max(scores))
-            st.success(f"**Annuncio {best_idx+1}** sembra il miglior affare (score: {scores[best_idx]:.0f}/250)")
+        # Miglior affare
+        if confronto:
+            st.subheader("🏆 Miglior Affare")
+            st.success(f"**Annuncio {confronto['miglior_annuncio']}** è il miglior affare (score: {confronto['miglior_score']}/230)")
+            st.caption(f"Differenza di prezzo tra gli annunci: {confronto['differenza_prezzo']} €")
 
         with st.expander("🔧 Vedi JSON estratto grezzo"):
             st.code(json.dumps(risultati, indent=2, ensure_ascii=False), language="json")
