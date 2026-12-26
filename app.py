@@ -1,7 +1,7 @@
 # app.py - Comparatore Auto/Moto con IA locale (Paste & Compare)
 import streamlit as st
 import json
-from ai_extractor import extract_with_ollama, confronta_annunci
+from ai_extractor import extract_with_ia, confronta_annunci
 
 st.set_page_config(page_title="Comparatore Auto/Moto Gratuito", page_icon="🚗", layout="wide")
 
@@ -26,20 +26,24 @@ st.subheader("📋 Inserisci annunci da confrontare")
 
 num_annunci = st.slider("Quanti annunci vuoi confrontare?", 1, 5, 2)
 
+# Usa session_state per mantenere il testo
+if "testi" not in st.session_state:
+    st.session_state.testi = [""] * 5
+
 annunci = []
 for i in range(num_annunci):
-    with st.expander(f"Annuncio {i+1}", expanded=(i < 2)):
-        testo = st.text_area(
-            f"Incolla qui il testo dell'annuncio {i+1}:",
-            height=150,
-            placeholder="es. Fiat Panda 4x4 anno 2010, 140.000 km, motore 1.2 benzina. Buon stato, gomme nuove. Prezzo: 3500 euro."
-        )
-        if testo:
-            annunci.append(testo)
+    st.session_state.testi[i] = st.text_area(
+        f"Annuncio {i+1}:",
+        value=st.session_state.testi[i],
+        height=150,
+        placeholder="es. Fiat Panda 4x4 anno 2010, 140.000 km, motore 1.2 benzina. Buon stato, gomme nuove. Prezzo: 3500 euro."
+    )
+    if st.session_state.testi[i].strip():
+        annunci.append(st.session_state.testi[i].strip())
 
 if st.button("🔍 Analizza e Confronta", type="primary"):
     if not annunci:
-        st.error("Incolla almeno un annuncio")
+        st.error("⚠️ Incolla almeno un annuncio nel campo di testo qui sopra")
     else:
         with st.spinner("🤖 IA analizza gli annunci..."):
             risultati = []
